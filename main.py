@@ -108,6 +108,8 @@ def cmd_query(query_text: str, cfg, use_graphrag: bool = False):
     print(answer)
     if supplement:
         print(f"\n【GraphRAG 全局归纳】已补充 {len(supplement)} 字符")
+    elif use_graphrag:
+        print("\n【GraphRAG 全局归纳】未生效: 请求失败或无有效结果, 本次仅使用 Native RAG")
     print(f"{'='*60}")
 
 
@@ -182,9 +184,13 @@ def cmd_agent(query_text: str, cfg):
     )
 
     # 执行
-    answer = agent.query(query_text)
-    db_eng.close()
-    return answer
+    try:
+        return agent.query(query_text)
+    except RuntimeError as e:
+        print(f"Agent 执行失败: {e}")
+        return None
+    finally:
+        db_eng.close()
 
 
 # ============================================================

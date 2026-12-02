@@ -23,6 +23,8 @@ splitter:
 # ============= 检索 (Hybrid + MultiQuery + Rerank) =============
 retriever:
   hybrid_alpha: 0.5
+  # 融合方式: weighted 加权求和; rrf 倒数排名融合
+  fusion: weighted
   multi_query_enabled: true
   num_queries: 3
   initial_k: 15

@@ -86,6 +86,8 @@ python main.py graphrag-build        # 实体抽取 + 图谱构建
 python main.py graphrag-query "考核体系怎么与薪酬挂钩"
 ```
 
+显式 `--graphrag` 请求失败或未返回有效归纳时，最终结果会明确提示“本次仅使用 Native RAG”；自动补充失败不会阻断普通问答。
+
 ## Agent 多引擎
 
 LLM 作为"总指挥"，根据问题类型自动路由:
@@ -104,6 +106,8 @@ LLM 作为"总指挥"，根据问题类型自动路由:
 │                                                          │
 └──────────────────────────────────────────────────────────┘
 ```
+
+模型接口异常会明确显示 `Agent 执行失败: LLM 调用失败...`，不再把错误 JSON 当作回答返回；成功或失败都会关闭数据库连接。
 
 SQLite 默认在表为空时写入演示数据，便于开箱验证数值类问题；接入真实数据后，把 `config.yaml` 中的 `agent.seed_demo_data` 设为 `false`。
 
@@ -138,6 +142,8 @@ Enterprise-RAG-Platform  (独立仓库)
 - Enterprise 内置了 LocalRAG-Pro 的稳定快照，代码同源
 - 三个项目**独立部署、独立迭代**，互不阻塞
 - 喜欢追最新版的用户可以手动 `git pull` LocalRAG-Pro 后把 `*.py` 复制进来
+
+当前5个公共模块已与 LocalRAG-Pro 对应文件逐文件同步，包括可选 RRF 和页码区间。Native RAG 默认使用 `retriever.fusion: weighted`，可配置为 `rrf`；跨页 chunk 会保存 `page_start/page_end` 并在 context 中显示为“第 N-M 页”。旧索引仍可读取，但需要重新运行 `python main.py build` 才能生成真实页码区间。
 
 ## 可选: MinerU 长 PDF 解析
 

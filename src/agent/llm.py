@@ -10,9 +10,7 @@ LLM 客户端
 """
 
 from __future__ import annotations
-import json
 import os
-from typing import List, Dict
 
 
 class LLMClient:
@@ -41,7 +39,7 @@ class LLMClient:
             )
             return response.choices[0].message.content or ""
         except Exception as e:
-            return json.dumps({"error": str(e)}, ensure_ascii=False)
+            raise RuntimeError(f"LLM 调用失败: {e}") from e
 
     def chat_with_tools(self, messages: list[dict], tools: list[dict], temperature: float = 0.1) -> dict:
         """工具函数调用 (Agent 核心)"""
@@ -62,4 +60,4 @@ class LLMClient:
                     })
             return result
         except Exception as e:
-            return {"content": json.dumps({"error": str(e)}, ensure_ascii=False), "tool_calls": []}
+            raise RuntimeError(f"LLM 调用失败: {e}") from e

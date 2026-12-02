@@ -3,7 +3,7 @@
 Enterprise-RAG Pipeline
 
 整合:
-- LocalRAG-Pro 底座 (splitter / page_tracker / retriever / embeddings) —— 直接 import, 不复制代码
+- LocalRAG-Pro 底座 (splitter / page_tracker / retriever / embeddings) —— src/localrag 自包含快照
 - MinerU 长 PDF 解析 (魔法公式, 适合年报/研报/长文档)
 - 表格 LLM 序列化 (复杂表格转自然语言描述, 便于检索)
 - Doc2Query: 给每个 chunk 生成多样化问题, 扩大召回面
@@ -260,6 +260,7 @@ class EnterprisePipeline:
             faiss_index=self.kb.faiss_index,
             embedding_provider=self.emb_provider,
             alpha=self.cfg["retriever"].get("hybrid_alpha", 0.5),
+            fusion=self.cfg["retriever"].get("fusion", "weighted"),
         )
         return True
 
@@ -354,7 +355,10 @@ class EnterprisePipeline:
         for i, d in enumerate(docs):
             src = d.get("source", "未知")
             page = d.get("page", -1)
-            context_parts.append(f"[{src} 第 {page} 页]\n{d['content']}")
+            page_start = d.get("page_start", page)
+            page_end = d.get("page_end", page)
+            page_label = f"{page_start}-{page_end}" if page > 0 and page_start > 0 and page_end > page_start else str(page)
+            context_parts.append(f"[{src} 第 {page_label} 页]\n{d['content']}")
 
         if graphrag_supplement:
             context_parts.append(f"[全局归纳]\n{graphrag_supplement}")
