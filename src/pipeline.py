@@ -73,7 +73,9 @@ def parse_pdf_mineru(pdf_path: str) -> Tuple[str, List[int]]:
         full_text = "\n".join([p for p in md_content if p.strip()])
 
         # MinerU 不提供字符级页码映射, 降级: 等长映射 (全部映射到第 1 页)
+        # 注意: 该模式下回答中的页码不具备定位意义
         char_page_mapping = [1] * len(full_text)
+        print("[MinerU] 注意: 当前不提供字符级页码, 所有内容统一标记为第 1 页")
         return full_text, char_page_mapping
 
     except ImportError:

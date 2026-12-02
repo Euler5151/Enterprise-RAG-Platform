@@ -74,7 +74,7 @@ def cmd_build(args, cfg):
 # query
 # ============================================================
 
-def cmd_query(query_text: str, cfg):
+def cmd_query(query_text: str, cfg, use_graphrag: bool = False):
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
     from pipeline import EnterprisePipeline
     from graph_rag import GraphRAGRunner, graphrag_global_supplement
@@ -86,9 +86,12 @@ def cmd_query(query_text: str, cfg):
 
     llm_completion = _get_llm_completion(cfg["llm"]["model"])
 
-    # GraphRAG 全局归纳补充 (可选)
+    # GraphRAG 全局归纳补充: 默认关闭
+    # 显式 --graphrag 优先于配置开关; 配置里的 auto_supplement 仍受 enabled 控制
     supplement = ""
-    if cfg["graphrag"].get("enabled", True):
+    graphrag_enabled = cfg["graphrag"].get("enabled", True)
+    auto_supplement = cfg["graphrag"].get("auto_supplement", False)
+    if use_graphrag or (graphrag_enabled and auto_supplement):
         try:
             gr = GraphRAGRunner(
                 root_dir=cfg["graphrag"]["root_dir"],
@@ -137,7 +140,10 @@ def cmd_agent(query_text: str, cfg):
     keyword_eng.load_index()
 
     db_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), cfg["paths"]["sqlite_dir"])
-    db_eng = DatabaseEngine(db_path=os.path.join(db_dir, "enterprise.db"))
+    db_eng = DatabaseEngine(
+        db_path=os.path.join(db_dir, "enterprise.db"),
+        seed_demo_data=cfg["agent"].get("seed_demo_data", True),
+    )
 
     # 注意: DatabaseEngine 要注册成 sql_query 工具
     import json as _json
@@ -220,6 +226,7 @@ def main():
     # query
     p_query = sub.add_parser("query", help="RAG 问答")
     p_query.add_argument("question", nargs="?")
+    p_query.add_argument("--graphrag", action="store_true", help="额外调用 GraphRAG 全局归纳")
 
     # agent
     p_agent = sub.add_parser("agent", help="Agent 多引擎问答")
@@ -240,7 +247,7 @@ def main():
         if not args.question:
             print("需要问题: python main.py query 'xxx'")
             sys.exit(1)
-        cmd_query(args.question, cfg)
+        cmd_query(args.question, cfg, use_graphrag=args.graphrag)
 
     elif args.command == "agent":
         if not args.question:

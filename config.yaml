@@ -27,12 +27,14 @@ retriever:
   num_queries: 3
   initial_k: 15
   final_k: 5
-  # Parent-Child 父页面回捞: 先召回小 chunk, 命中后再捞大页面补全上下文
-  parent_child_enabled: true
+  # Parent-Child 父页面回捞: 规划项, 当前 search 未实现, 保持关闭
+  parent_child_enabled: false
 
 # ============= Agent 多引擎 =============
 agent:
   enabled: true
+  # 表为空时写入演示数据; 接入真实数据后设为 false
+  seed_demo_data: true
   # 最多搜索轮次
   max_search_rounds: 5
   # 默认走 RAG 检索, 有结构化意图才切 Agent
@@ -57,6 +59,9 @@ agent:
 # ============= GraphRAG 全局归纳补漏 =============
 graphrag:
   enabled: true
+  # 每次 query 自动补充全局归纳: 默认关闭, 需要时用 python main.py query "..." --graphrag
+  # 显式 --graphrag 优先于 enabled 开关
+  auto_supplement: false
   # 微软官方 GraphRAG 根目录 (原样复用, 不改其内部代码)
   root_dir: graphrag/graphrag_demo
   # 检索方法: basic / local / global / drift

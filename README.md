@@ -1,6 +1,6 @@
 # Enterprise-RAG-Platform
 
-> 企业级智能问答平台 —— Agent 多引擎 (FAISS + BM25 + SQLite) + GraphRAG 全局归纳 + MinerU + Parent-Child
+> 企业级智能问答平台 —— Agent 多引擎 (FAISS + BM25 + SQLite) + GraphRAG 全局归纳 + MinerU
 
 ## 项目定位
 
@@ -14,6 +14,16 @@
 | Agent 多引擎 | 多源 / 需要推理 | "投诉几次不合格" → keyword_search + 业绩准入分值推理 |
 | GraphRAG Global | 全局归纳 / 框架 | "考核框架是什么" → 五维一体体系 |
 
+## 当前实现边界
+
+以下能力已有函数实现或配置项, 但尚未接入主流程, 属于后续扩展:
+
+- Parent-Child 回捞: `parent_child_enabled` 默认关闭, `search()` 尚未实现父页面回捞
+- Doc2Query: `generate_diverse_questions()` 已实现, `build_index()` 未调用
+- 表格 LLM 序列化: `serialize_table_with_llm()` 已实现, MinerU 解析流程未调用
+
+MinerU 模式说明: MinerU 不提供字符级页码, 该模式下所有内容统一标记为第 1 页, 页码不具备定位意义; 需要页码溯源时使用默认 PyPDF2 模式。
+
 ## 目录结构
 
 ```
@@ -22,7 +32,7 @@ Enterprise-RAG-Platform/
 ├── config.yaml
 ├── requirements.txt
 ├── src/
-│   ├── pipeline.py          # 核心: MinerU + 表格序列化 + Doc2Query + Parent-Child
+│   ├── pipeline.py          # 核心: MinerU 解析 + 切片 + 页码溯源
 │   ├── graph_rag.py         # 薄封装微软 GraphRAG CLI
 │   ├── localrag/            # LocalRAG-Pro 稳定快照 (5 模块)
 │   │   ├── splitter.py
@@ -35,7 +45,7 @@ Enterprise-RAG-Platform/
 │       ├── llm.py           # OpenAI 兼容接口 (DashScope)
 │       ├── logger.py
 │       └── engines/
-│           ├── database.py  # SQLite 结构化引擎 (自动建表)
+│           ├── database.py  # SQLite 结构化引擎 (自动建表 + 演示数据, 只读查询)
 │           └── vector_db.py # VectorEngine + KeywordEngine
 ├── graphrag/
 │   └── graphrag_demo/       # GraphRAG 输入 / 输出 / prompts (运行后填充)
@@ -65,6 +75,9 @@ python main.py build
 # 5.1 Native RAG
 python main.py query "客户经理被投诉扣多少分"
 
+# 需要全局归纳时, 显式追加 --graphrag (默认不触发, 避免每次查询等待子进程)
+python main.py query "考核框架是什么" --graphrag
+
 # 5.2 Agent 多引擎
 python main.py agent "投诉多少次会导致考核不合格"
 
@@ -91,6 +104,8 @@ LLM 作为"总指挥"，根据问题类型自动路由:
 │                                                          │
 └──────────────────────────────────────────────────────────┘
 ```
+
+SQLite 默认在表为空时写入演示数据，便于开箱验证数值类问题；接入真实数据后，把 `config.yaml` 中的 `agent.seed_demo_data` 设为 `false`。
 
 ## GraphRAG vs Native RAG
 

@@ -267,7 +267,8 @@ class KnowledgeBase:
         print(f"[KnowledgeBase] 构建索引, chunks={len(self.chunk_contents)}")
 
         # 分批计算 embedding, 避免单次调用文本过长
-        batch_size = 32
+        # DashScope text-embedding-v1 单次最多 25 条, 这里取 16 留出余量
+        batch_size = 16
         all_vecs = []
         for i in range(0, len(self.chunk_contents), batch_size):
             batch = self.chunk_contents[i:i + batch_size]
