@@ -24,6 +24,12 @@ Enterprise-RAG-Platform/
 ├── src/
 │   ├── pipeline.py          # 核心: MinerU + 表格序列化 + Doc2Query + Parent-Child
 │   ├── graph_rag.py         # 薄封装微软 GraphRAG CLI
+│   ├── localrag/            # LocalRAG-Pro 稳定快照 (5 模块)
+│   │   ├── splitter.py
+│   │   ├── page_tracker.py
+│   │   ├── embeddings.py
+│   │   ├── retriever.py
+│   │   └── query_rewriter.py
 │   └── agent/
 │       ├── agent.py         # Agent 主循环 (LLM 决策 → tool_call → 回灌)
 │       ├── llm.py           # OpenAI 兼容接口 (DashScope)
@@ -95,25 +101,28 @@ GraphRAG 专门解决 Native RAG "只看局部、不会全局归纳" 的短板�
 | "考核框架是什么" | 逐页拼接 5 个 chunk | 五维一体: 政策嵌套 / 年度周期 / 四级职级 / 多维 KPI / 跨部门治理 |
 | "薪酬怎么挂钩" | 拼接 3 段原文 | 闭环体系: 岗位动态 → 职级-薪酬-行政身份 → 业务验真 → 制度刚性 |
 
-## 与 LocalRAG-Pro 的关系
+## 自包含架构
 
-本项目的 HybridSearch / Reranker / 页码溯源 / QueryRewriter 全部通过 `sys.path` 直接 import `LocalRAG-Pro` 的模块，不是复制粘贴。这意味着:
-
-- LocalRAG-Pro 后续迭代 (加新切片 / 新 Embedding / 修 bug)，本项目自动继承
-- 不修改 LocalRAG-Pro 的任何一行代码
-- Agent / GraphRAG / MinerU / Doc2Query 是**在 LocalRAG-Pro 底座上叠加**的
+本项目的 HybridSearch / Reranker / 页码溯源 / QueryRewriter / Embedding 五个核心模块已作为**稳定快照**内置到 `src/localrag/` 目录，三个仓库完全独立，clone 下来就能直接跑:
 
 ```
-LocalRAG-Pro  (公共底座)
-      ↑ sys.path import (不改其代码)
-      │
-Enterprise-RAG-Platform (叠加)
-    ├── Agent 多引擎编排
-    ├── GraphRAG 全局归纳
-    ├── MinerU 长 PDF 解析
-    ├── 表格 LLM 序列化
-    └── Doc2Query 问题扩展
+Enterprise-RAG-Platform  (独立仓库)
+  ├── src/pipeline.py       # 主流水线
+  ├── src/localrag/          # ← 内置 LocalRAG-Pro 快照 (5 个模块)
+  │   ├── splitter.py
+  │   ├── page_tracker.py
+  │   ├── embeddings.py
+  │   ├── retriever.py
+  │   └── query_rewriter.py
+  ├── src/agent/
+  ├── src/graph_rag.py
+  └── graphrag/graphrag_demo/
 ```
+
+与 [LocalRAG-Pro](https://github.com/Euler5151/LocalRAG-Pro) 仓库的关系:
+- Enterprise 内置了 LocalRAG-Pro 的稳定快照，代码同源
+- 三个项目**独立部署、独立迭代**，互不阻塞
+- 喜欢追最新版的用户可以手动 `git pull` LocalRAG-Pro 后把 `*.py` 复制进来
 
 ## 可选: MinerU 长 PDF 解析
 

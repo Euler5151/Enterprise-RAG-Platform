@@ -24,27 +24,19 @@ from typing import List, Dict, Any, Optional, Set, Tuple
 
 import numpy as np
 
-# ============= 引入 LocalRAG-Pro 公共模块 =============
-# 不改项目一代码, 直接 sys.path 引入稳定底座
-_THIS_DIR = os.path.dirname(os.path.abspath(__file__))                      # ...Enterprise-RAG-Platform/src
-_PROJ_ROOT = os.path.dirname(_THIS_DIR)                                    # ...Enterprise-RAG-Platform
-_LOCAL_RAG_PRO = os.path.join(os.path.dirname(_PROJ_ROOT), "LocalRAG-Pro")  # .../RAG/LocalRAG-Pro
-if os.path.exists(_LOCAL_RAG_PRO):
-    sys.path.insert(0, _LOCAL_RAG_PRO)
-    from splitter import ChunkManager, greedy_split_text, benchmark_all_strategies
-    from page_tracker import (
-        extract_pdf_with_page_mapping,
-        assign_pages_to_chunks,
-        pdf_to_chunks_with_pages,
-    )
-    from embeddings import get_embedding_provider, BaseEmbeddingProvider
-    from retriever import (
-        KnowledgeBase, HybridRetriever, LocalReranker, _generate_multi_queries,
-    )
-    print(f"[Pipeline] 从 {_LOCAL_RAG_PRO} 引入 LocalRAG-Pro 模块")
-else:
-    print(f"[Pipeline] 警告: LocalRAG-Pro 不存在于 {_LOCAL_RAG_PRO}, 将使用简化版")
-    # 这里可以写降级 stub, 但不写, 因为项目一必须存在
+# ============= 引入 LocalRAG-Pro 公共模块 (已复制到 src/localrag/) =============
+# 三个项目分开部署, Enterprise 自包含 LocalRAG-Pro 的稳定快照
+from src.localrag.splitter import ChunkManager, greedy_split_text, benchmark_all_strategies
+from src.localrag.page_tracker import (
+    extract_pdf_with_page_mapping,
+    assign_pages_to_chunks,
+    pdf_to_chunks_with_pages,
+)
+from src.localrag.embeddings import get_embedding_provider, BaseEmbeddingProvider
+from src.localrag.retriever import (
+    KnowledgeBase, HybridRetriever, LocalReranker, _generate_multi_queries,
+)
+print("[Pipeline] 从 src/localrag/ 引入 LocalRAG-Pro 模块 (自包含快照)")
 
 
 # ============================================================
@@ -177,7 +169,8 @@ class EnterprisePipeline:
 
     def __init__(self, config: dict):
         self.cfg = config
-        self.base_dir = _PROJ_ROOT
+        # 从 pipeline.py 自身位置推导项目根目录
+        self.base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.vector_dir = os.path.join(self.base_dir, config["paths"]["vector_dir"])
         self.pdf_dir = os.path.join(self.base_dir, config["paths"]["pdf_dir"])
         os.makedirs(self.vector_dir, exist_ok=True)
