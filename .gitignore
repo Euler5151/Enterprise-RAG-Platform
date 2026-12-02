@@ -1,0 +1,40 @@
+# ============= 敏感文件 =============
+.env
+.env.local
+
+# ============= Python =============
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.eggs/
+
+# ============= 虚拟环境 =============
+venv/
+.venv/
+
+# ============= IDE =============
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ============= RAG 数据目录 =============
+data/vectors/
+data/sqlite/
+
+# ============= 本地 HF 模型权重 =============
+models/
+.cache/huggingface/
+.cache/torch/
+.cache/transformers/
+
+# ============= GraphRAG 索引产物 (重建就行, 不推) =============
+graphrag/graphrag_demo/output/
+graphrag/graphrag_demo/cache/
+graphrag/graphrag_demo/logs/
+
+# ============= GraphRAG 微软源码 (graphrag pip install 后不需要) =============
+# 注意: graphrag/graphrag/ 是微软官方源码的完整 clone, 
+# pip install graphrag 后会自动可用, 所以不推这个目录
+graphrag/graphrag/

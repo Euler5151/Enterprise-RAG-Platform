@@ -1,0 +1,76 @@
+# -*- coding: utf-8 -*-
+# Enterprise-RAG-Platform 统一配置
+
+# ============= Embedding (复用项目一) =============
+embedding:
+  provider: dashscope
+  model: text-embedding-v1
+
+# ============= Reranker (复用项目一本地模型) =============
+reranker:
+  enabled: true
+  # 留空则自动从 HuggingFace 下载, 或设为本地路径
+  model_dir: ""
+  top_k: 5
+
+# ============= 切片 + 页码溯源 (复用项目一 greedy) =============
+splitter:
+  strategy: greedy
+  chunk_size: 800
+  chunk_overlap: 150
+  min_chunk_len: 50
+
+# ============= 检索 (Hybrid + MultiQuery + Rerank) =============
+retriever:
+  hybrid_alpha: 0.5
+  multi_query_enabled: true
+  num_queries: 3
+  initial_k: 15
+  final_k: 5
+  # Parent-Child 父页面回捞: 先召回小 chunk, 命中后再捞大页面补全上下文
+  parent_child_enabled: true
+
+# ============= Agent 多引擎 =============
+agent:
+  enabled: true
+  # 最多搜索轮次
+  max_search_rounds: 5
+  # 默认走 RAG 检索, 有结构化意图才切 Agent
+  intent_routing:
+    # 结构化查询路由到 SQLite
+    structured_keywords:
+      - 多少
+      - 总计
+      - 平均
+      - 最大
+      - 最小
+      - 占比
+      - 统计
+      - 排名
+    # 精确关键词路由到 BM25
+    keyword_keywords:
+      - 投诉
+      - 扣分
+      - 考核
+      - 申报
+
+# ============= GraphRAG 全局归纳补漏 =============
+graphrag:
+  enabled: true
+  # 微软官方 GraphRAG 根目录 (原样复用, 不改其内部代码)
+  root_dir: graphrag/graphrag_demo
+  # 检索方法: basic / local / global / drift
+  default_method: global
+
+# ============= LLM =============
+llm:
+  provider: dashscope
+  model: qwen-plus
+  temperature: 0
+
+# ============= 路径 =============
+paths:
+  pdf_dir: data/pdfs
+  vector_dir: data/vectors
+  sqlite_dir: data/sqlite
+  hf_endpoint: https://hf-mirror.com
