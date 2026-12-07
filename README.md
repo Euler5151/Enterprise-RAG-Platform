@@ -167,3 +167,7 @@ python main.py build --mineru
 | 结构化 | SQLite |
 | GraphRAG | 微软官方 graphrag 3.3.0 |
 | PDF 解析 | PyPDF2 (默认) / MinerU (可选) |
+
+## 许可
+
+本项目采用 [MIT](LICENSE) 许可证。
