@@ -49,6 +49,7 @@ Enterprise-RAG-Platform/
 │           └── vector_db.py # VectorEngine + KeywordEngine
 ├── graphrag/
 │   └── graphrag_demo/       # GraphRAG 输入 / 输出 / prompts (运行后填充)
+├── benchmarks/              # 离线评估: 检索 / Agent 路由 / GraphRAG 对比
 └── data/
     ├── pdfs/
     ├── vectors/
@@ -119,6 +120,72 @@ GraphRAG 专门解决 Native RAG "只看局部、不会全局归纳" 的短板�
 |------|-----------|-----------------|
 | "考核框架是什么" | 逐页拼接 5 个 chunk | 五维一体: 政策嵌套 / 年度周期 / 四级职级 / 多维 KPI / 跨部门治理 |
 | "薪酬怎么挂钩" | 拼接 3 段原文 | 闭环体系: 岗位动态 → 职级-薪酬-行政身份 → 业务验真 → 制度刚性 |
+
+## 评估
+
+评估脚本在 `benchmarks/`，均不依赖人工打分，可复现。当前评测语料是仓库自带的 1 份 9 页 PDF，标注集规模为检索 15 题、路由 8 题、GraphRAG 3 题，所有标注关键词与页码都已和 PDF 原文逐条核对。
+
+### 1. 检索质量
+
+`python benchmarks/eval_retrieval.py`（top_k=5）：
+
+| 配置 | Hit@1 | Hit@3 | Hit@5 | MRR@5 |
+|------|-------|-------|-------|-------|
+| 纯 Hybrid（BM25 + Vector） | 86.67% | 93.33% | 100% | 0.9056 |
+| + MultiQuery | 86.67% | 93.33% | 100% | 0.9056 |
+| + MultiQuery + Reranker | **100%** | **100%** | **100%** | **1.0000** |
+
+关键词召回 100%，页码命中 100%（15 条带页码标注，允许跨页区间）。
+
+结论：在这份小语料上，**Reranker 是唯一带来增益的组件**，把 Hit@1 从 86.67% 提到 100%、MRR 从 0.9056 提到 1.0；MultiQuery 无增量，因为它面向大语料的多表述召回，9 页文档的查询改写难以产生新候选。
+
+### 2. Agent 路由准确性
+
+`python benchmarks/eval_routing.py`：
+
+| 指标 | 结果 |
+|------|------|
+| 首引擎命中率 | 100.00%（8/8） |
+| 任意引擎命中率 | 100.00%（8/8） |
+
+按期望引擎分组：`sql_query` 3/3、`keyword_search` 3/3、`vector_search` 2/2，无混淆。需要说明：8 题样本偏小，且每题单轮即完成，未触发多轮补检索，因此该结果只能说明基础路由判断正确，不代表复杂多跳场景的表现。
+
+### 3. GraphRAG Global 与 Native RAG 对比
+
+`python benchmarks/eval_graphrag.py --show-answers`，指标为「标注概念词在回答中的覆盖率」：
+
+| 问题 | Native | GraphRAG |
+|------|--------|----------|
+| 考核体系整体框架 | 3/4 | 1/4 |
+| 激励与约束机制如何设计 | 4/4 | 0/4 |
+| 从准入到聘任的完整流程 | 4/4 | 3/4 |
+| **平均** | **91.67%** | **33.33%** |
+
+**这个指标存在明确的测量偏差，不能直接读成「Native 更好」**：关键字面覆盖会奖励「照抄原文」的回答。Native 会大段引用原文并标注页码，天然命中标注词；GraphRAG 输出的是抽象归纳，并附 `[Data: Reports]` 溯源，会改写术语（例如把「奖金/季度」归纳成「固定+浮动双轨薪酬结构」），因此被词面覆盖低估。
+
+人工阅读三条回答后的判断是：GraphRAG 在**结构化归纳**上更强（分层小标题、制度依据、机制闭环），Native 在**事实溯源**上更强（原文引用 + 页码）。两者的差异是回答形态不同，而非简单的高低之分。要客观比较需要人工相关性打分或 LLM-as-judge，当前脚本不做这件事。
+
+### 4. 复现命令
+
+```bash
+# 检索（含消融）
+python benchmarks/eval_retrieval.py
+python benchmarks/eval_retrieval.py --no-rerank
+python benchmarks/eval_retrieval.py --no-multi-query --no-rerank
+
+# 路由
+python benchmarks/eval_routing.py
+
+# GraphRAG 对比（需要先跑 graphrag-build）
+python benchmarks/eval_graphrag.py --show-answers
+```
+
+### 5. 评估局限
+
+- 语料只有 1 份 9 页 PDF，检索与路由指标已接近饱和，数值不能外推到多文档大语料
+- 检索命中用关键词判定，同义改写会被判为未命中
+- GraphRAG 覆盖率对比是词面指标，不适合衡量抽象归纳质量
+- 阈值类参数（`hybrid_alpha`、`initial_k`、`relative_margin` 等）未做网格搜索，当前取值是工程默认值
 
 ## 自包含架构
 

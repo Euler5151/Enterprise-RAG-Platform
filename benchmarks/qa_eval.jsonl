@@ -1,0 +1,15 @@
+{"id": "q01", "question": "客户经理被投诉一次扣多少分", "keywords": ["每投诉一次扣2分"], "expected_pages": [5]}
+{"id": "q02", "question": "工作质量考核最多扣多少分", "keywords": ["最多扣50分"], "expected_pages": [5]}
+{"id": "q03", "question": "个金客户经理的准入对学历和工作经验有什么要求", "keywords": ["大专以上学历", "二年以上银行工作"], "expected_pages": [3]}
+{"id": "q04", "question": "个金客户经理职位设置分为哪几级", "keywords": ["客户经理助理", "高级客户经理", "资深客户经理"], "expected_pages": [2]}
+{"id": "q05", "question": "考核内容分为哪两大类", "keywords": ["个人业绩考核", "工作质量考核"], "expected_pages": [1]}
+{"id": "q06", "question": "客户经理的奖金多久考核浮动一次", "keywords": ["每季度考核浮动"], "expected_pages": [1]}
+{"id": "q07", "question": "客户经理的技术职务和薪资多久考核浮动", "keywords": ["每年考核浮动"], "expected_pages": [1]}
+{"id": "q08", "question": "贷款逾期超过3个月扣多少分", "keywords": ["逾期超过3", "扣10分"], "expected_pages": [6]}
+{"id": "q09", "question": "客户经理的收入由哪三部分组成", "keywords": ["等级基本收入", "业绩奖励收入", "日常工作绩效收入"], "expected_pages": [7]}
+{"id": "q10", "question": "客户经理收入构成中基础薪点不低于多少", "keywords": ["不低于40%"], "expected_pages": [8]}
+{"id": "q11", "question": "客户经理评聘的申报时间是什么时候", "keywords": ["每年一月份"], "expected_pages": [6]}
+{"id": "q12", "question": "客户经理资格考试什么时候组织", "keywords": ["每年二月份"], "expected_pages": [6]}
+{"id": "q13", "question": "个人业绩的三项主要考核指标是什么", "keywords": ["储蓄季日均", "季有效净增发卡量", "季净增个贷余额"], "expected_pages": [3]}
+{"id": "q14", "question": "工作业绩达不到相应技术职务要求下限会怎么处理", "keywords": ["技术职务相应下调"], "expected_pages": [8]}
+{"id": "q15", "question": "工作质量考核实行什么制度", "keywords": ["工作质量考核实行扣分制"], "expected_pages": [5]}

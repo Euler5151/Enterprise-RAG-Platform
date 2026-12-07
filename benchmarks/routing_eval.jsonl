@@ -1,0 +1,8 @@
+{"id": "r01", "question": "个金部员工的平均工资是多少", "expected_engine": "sql_query"}
+{"id": "r02", "question": "所有订单的总金额是多少", "expected_engine": "sql_query"}
+{"id": "r03", "question": "已支付状态的订单有多少笔", "expected_engine": "sql_query"}
+{"id": "r04", "question": "客户经理被投诉一次扣多少分", "expected_engine": "keyword_search"}
+{"id": "r05", "question": "考核不合格会有什么后果", "expected_engine": "keyword_search"}
+{"id": "r06", "question": "客户经理评聘的申报流程是什么", "expected_engine": "keyword_search"}
+{"id": "r07", "question": "个金客户经理的定义是什么", "expected_engine": "vector_search"}
+{"id": "r08", "question": "客户经理的基本职责包括哪些方面", "expected_engine": "vector_search"}
