@@ -14,9 +14,11 @@
 
     可答题标注 (默认 qa_eval.jsonl) 每行:
         {"id": "q01", "question": "...", "keywords": ["..."],
-         "semantic_keyword_groups": [["..."]], "expected_pages": [5]}
+         "semantic_keyword_groups": [["..."]], "expected_pages": [5],
+         "expected_source": "某文档名片段"}
     - 答案命中: 回答中出现全部严格关键词, 或命中任一语义等价组
-    - 页码引用: 用正则解析回答中的「第 N 页 / 第 N-M 页」, 与期望页求交集
+    - 页码引用: 用正则解析回答中的「第 N 页 / 第 N-M 页」, 与期望页求交集;
+      多文档语料下还要求回答提到 expected_source, 避免不同文档同页串号
     - 延迟: 单题 ask() 墙钟时间 (含检索与生成)
 
     不可答标注 (默认 unanswerable_eval.jsonl) 每行:
@@ -55,11 +57,19 @@ REFUSAL_MARKERS = [
 
 # 页码区间分隔符覆盖半角连字符、en/em dash、波浪号与「至」
 PAGE_PATTERN = re.compile(r"第\s*(\d+)\s*(?:[-–—~～至]\s*(\d+))?\s*页")
+# 日期归一化: 2025-05-09 / 2025/5/9 / 2025年5月9日 统一为 20250509
+DATE_PATTERN = re.compile(r"(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?")
 
 
 def _normalize(text: str) -> str:
-    """去掉空白与 Markdown 强调符号, 避免断行、加粗影响关键子串匹配"""
-    return "".join(str(text).replace("*", "").replace("`", "").split())
+    """去掉空白与 Markdown 强调符号, 并把日期统一成 YYYYMMDD,
+    避免断行、加粗、日期格式差异影响关键子串匹配"""
+    compact = "".join(str(text).replace("*", "").replace("`", "").split())
+
+    def _date_repl(match):
+        return "%s%02d%02d" % (match.group(1), int(match.group(2)), int(match.group(3)))
+
+    return DATE_PATTERN.sub(_date_repl, compact)
 
 
 def _matched_keywords(content: str, keywords) -> list:
@@ -87,6 +97,14 @@ def _cited_pages(answer: str) -> set:
             start, end = end, start
         pages.update(range(start, end + 1))
     return pages
+
+
+def _source_mentioned(answer: str, item: dict) -> bool:
+    """多文档场景: 回答需要提到期望来源, 页码命中才有意义"""
+    expected_source = item.get("expected_source")
+    if not expected_source:
+        return True
+    return expected_source in str(answer)
 
 
 def _is_refusal(answer: str) -> bool:
@@ -160,15 +178,20 @@ def main() -> int:
 
         expected_pages = set(item.get("expected_pages", []))
         cited = _cited_pages(answer)
+        source_ok = _source_mentioned(answer, item)
         page_note = "cite=-"
         if expected_pages:
             page_total += 1
-            if cited & expected_pages:
+            hit_pages = cited & expected_pages
+            if hit_pages and source_ok:
                 citation_hits += 1
-                page_note = "cite=%s" % ",".join(str(p) for p in sorted(cited & expected_pages))
+                page_note = "cite=%s" % ",".join(str(p) for p in sorted(hit_pages))
             else:
                 citation_missing.append(item["id"])
-                page_note = "cite=%s(miss)" % (",".join(str(p) for p in sorted(cited)) or "-")
+                if hit_pages:
+                    page_note = "cite=%s(source_miss)" % ",".join(str(p) for p in sorted(hit_pages))
+                else:
+                    page_note = "cite=%s(miss)" % (",".join(str(p) for p in sorted(cited)) or "-")
 
         print("%s %s %s %.2fs | %s"
               % (item["id"], "OK" if hit else "MISS",

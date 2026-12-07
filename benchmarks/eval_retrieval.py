@@ -14,11 +14,13 @@
     口径与 LocalRAG-Pro/benchmarks/eval_retrieval.py 保持一致，便于横向对比。
 
     标注文件每行:
-        {"id": "q01", "question": "...", "keywords": ["..."], "expected_pages": [5]}
+        {"id": "q01", "question": "...", "keywords": ["..."],
+         "expected_pages": [5], "expected_source": "某文档名片段"}
     严格关键词题: keywords 全部/部分出现即算命中, 同时统计关键词召回比例;
     语义改写题: keywords 为空, 由 semantic_keyword_groups 判定——任一组内
     关键词全部出现才算语义命中, 用于衡量「问法变了是否仍能召回同一证据」。
-    expected_pages 用于页码命中（允许跨页区间）。
+    expected_pages 用于页码命中（允许跨页区间）; expected_source 用于多文档
+    语料下的来源约束, 避免不同文档的同一页码互相串号。
 """
 from __future__ import annotations
 
@@ -51,6 +53,14 @@ def _semantic_match(content: str, item: dict) -> bool:
         return bool(_matched_keywords(content, item.get("keywords", [])))
     text = _normalize(content)
     return any(all(_normalize(keyword) in text for keyword in group) for group in groups)
+
+
+def _source_matches(doc: dict, item: dict) -> bool:
+    """来源命中: 标注了 expected_source 时, 来源文件名必须包含该片段"""
+    expected_source = item.get("expected_source")
+    if not expected_source:
+        return True
+    return expected_source in str(doc.get("source", ""))
 
 
 def _page_in_range(doc: dict, expected_pages: set) -> bool:
@@ -147,6 +157,8 @@ def main() -> int:
         semantic_rank = None
         for rank, doc in enumerate(docs, 1):
             content = doc.get("content", "")
+            if not _source_matches(doc, item):
+                continue
             if first_rank is None and keywords and _matched_keywords(content, keywords):
                 first_rank = rank
             if semantic_rank is None and _semantic_match(content, item):
@@ -163,7 +175,8 @@ def main() -> int:
         if expected_pages:
             page_total += 1
         for cutoff in cutoffs:
-            subset = docs[:cutoff]
+            # 多文档场景先按来源过滤, 再判定关键词/语义/页码
+            subset = [doc for doc in docs[:cutoff] if _source_matches(doc, item)]
             found = set()
             for doc in subset:
                 found.update(_matched_keywords(doc.get("content", ""), keywords))

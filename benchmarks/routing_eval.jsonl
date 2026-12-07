@@ -14,3 +14,17 @@
 {"id": "r14", "question": "申报客户经理评聘需要满足什么条件", "expected_engine": "keyword_search"}
 {"id": "r15", "question": "什么是个人业绩考核", "expected_engine": "vector_search"}
 {"id": "r16", "question": "客户经理的日常工作职责有哪些", "expected_engine": "vector_search"}
+{"id": "r17", "question": "张伟的工资是多少", "expected_engine": "sql_query", "expected_answer_contains": ["12000", "12,000"]}
+{"id": "r18", "question": "全体员工的平均工资是多少", "expected_engine": "sql_query", "expected_answer_contains": ["12160", "12,160"]}
+{"id": "r19", "question": "运营部员工的平均工资是多少", "expected_engine": "sql_query", "expected_answer_contains": ["10500", "10,500"]}
+{"id": "r20", "question": "paid 状态订单的总金额是多少", "expected_engine": "sql_query", "expected_answer_contains": ["82000", "82,000"]}
+{"id": "r21", "question": "所有订单的平均金额是多少", "expected_engine": "sql_query", "expected_answer_contains": ["17260", "17,260"]}
+{"id": "r22", "question": "价格最高的产品是哪个", "expected_engine": "sql_query", "expected_answer_contains": ["理财产品A"]}
+{"id": "r23", "question": "基金C的库存数量是多少", "expected_engine": "sql_query", "expected_answer_contains": ["200"]}
+{"id": "r24", "question": "入职最早的员工是谁", "expected_engine": "sql_query", "expected_answer_contains": ["陈杰"]}
+{"id": "r25", "question": "保险产品B的价格是多少", "expected_engine": "sql_query", "expected_answer_contains": ["3000", "3,000"]}
+{"id": "r26", "question": "理财产品A的库存数量是多少", "expected_engine": "sql_query", "expected_answer_contains": ["120"]}
+{"id": "r27", "question": "贷款逾期超过3个月扣多少分", "expected_engine": "keyword_search"}
+{"id": "r28", "question": "客户经理评聘申报需要什么材料", "expected_engine": "keyword_search"}
+{"id": "r29", "question": "中芯国际的主营业务是什么", "expected_engine": "vector_search"}
+{"id": "r30", "question": "中芯国际的产能布局情况如何", "expected_engine": "vector_search"}
