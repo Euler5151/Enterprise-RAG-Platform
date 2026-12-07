@@ -13,3 +13,18 @@
 {"id": "q13", "question": "个人业绩的三项主要考核指标是什么", "keywords": ["储蓄季日均", "季有效净增发卡量", "季净增个贷余额"], "expected_pages": [3]}
 {"id": "q14", "question": "工作业绩达不到相应技术职务要求下限会怎么处理", "keywords": ["技术职务相应下调"], "expected_pages": [8]}
 {"id": "q15", "question": "工作质量考核实行什么制度", "keywords": ["工作质量考核实行扣分制"], "expected_pages": [5]}
+{"id": "q16", "question": "工作责任心不强、缺乏配合协作精神扣多少分", "keywords": ["扣5分"], "expected_pages": [5]}
+{"id": "q17", "question": "未按规定进行贷前调查和贷后检查的每笔扣多少分", "keywords": ["每笔扣5分"], "expected_pages": [5]}
+{"id": "q18", "question": "工作中出现不廉洁自律情况每发现一次扣多少分", "keywords": ["每发现一次扣50分"], "expected_pages": [5]}
+{"id": "q19", "question": "个人资产质量考核中当季考核收息率达到多少算合格", "keywords": ["97%以上为合格"], "expected_pages": [5]}
+{"id": "q20", "question": "不良资产考核中每超一个百分点扣多少分", "keywords": ["每超一个个百分点扣1分"], "expected_pages": [5]}
+{"id": "q21", "question": "客户经理聘任的流程顺序是什么", "keywords": ["本人申报", "所在部门推荐", "分行考核", "行长聘任"], "expected_pages": [6]}
+{"id": "q22", "question": "助理客户经理的待遇参照什么标准", "keywords": ["主办科员以下人员的待遇标准"], "expected_pages": [7]}
+{"id": "q23", "question": "资深客户经理的待遇参照什么标准", "keywords": ["正科级的待遇标准"], "expected_pages": [7]}
+{"id": "q24", "question": "客户经理管理委员会由哪些人员组成", "keywords": ["行长或主管业务副行长", "个人业务部", "人力资源部", "风险管理部"], "expected_pages": [8]}
+{"id": "q25", "question": "有效卡的概念中每张卡月均余额要求是多少", "keywords": ["月均余额为100元以上"], "expected_pages": [4]}
+{"id": "s01", "question": "客户因为服务态度不好被投诉了会怎么扣分", "keywords": [], "semantic_keyword_groups": [["每投诉一次扣2分"]], "expected_pages": [5]}
+{"id": "s02", "question": "我刚入行不到两年，能当个金客户经理吗", "keywords": [], "semantic_keyword_groups": [["大专以上学历", "二年以上银行工作"]], "expected_pages": [3]}
+{"id": "s03", "question": "客户经理年底能拿到哪些钱", "keywords": [], "semantic_keyword_groups": [["等级基本收入", "业绩奖励收入", "日常工作绩效收入"]], "expected_pages": [7]}
+{"id": "s04", "question": "业绩做不上去会不会降职", "keywords": [], "semantic_keyword_groups": [["技术职务相应下调"]], "expected_pages": [8]}
+{"id": "s05", "question": "资格考试通过后拿到的证书能用多久", "keywords": [], "semantic_keyword_groups": [["有效期为一年"]], "expected_pages": [6]}

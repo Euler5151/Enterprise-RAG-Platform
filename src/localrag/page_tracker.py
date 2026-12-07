@@ -109,17 +109,28 @@ def assign_pages_to_chunks(
     # 预处理 full_text: 同时建一份 "规范化空白" 版本 + 位置映射表
     # 规范化后的第 i 个字符对应原始 full_text 的 orig_to_norm[i] 位置
     # 这样在规范化版本里找到匹配后, 可以反推原始位置
+    #
+    # 坐标空间说明: _normalize_spaces 会把每段连续空白压缩成 1 个空格,
+    # 因此 norm_idx 必须把这个保留的空格也计入, 否则反查位置会整体偏大,
+    # 导致跨页 chunk 的页码向后偏移.
     norm_text = _normalize_spaces(full_text)
-    # 手动映射: 遍历原始 full_text 的每个字符, 非空白则记录其在 norm_text 里的位置
-    orig_to_norm: List[int] = []  # orig_to_norm[orig_idx] = norm_idx, 空白字符也占位但 norm_idx 跳过
+    orig_to_norm: List[int] = []  # orig_to_norm[orig_idx] = 该字符在 norm_text 中的位置
     norm_idx = 0
+    prev_space = True  # 初始视为空白, 用于吞掉前导空白
     for ch in full_text:
         if ch.isspace():
-            # 原始空白字符映射到最近的非空白位置
-            orig_to_norm.append(norm_idx)
+            if prev_space:
+                # 连续空白的后续字符映射到同一个规范化空格位置
+                orig_to_norm.append(max(norm_idx - 1, 0))
+            else:
+                # 一段连续空白的首个字符, 在 norm_text 中保留为 1 个空格
+                orig_to_norm.append(norm_idx)
+                norm_idx += 1
+                prev_space = True
         else:
             orig_to_norm.append(norm_idx)
             norm_idx += 1
+            prev_space = False
     # 补齐末尾
     while len(orig_to_norm) < len(full_text):
         orig_to_norm.append(norm_idx)

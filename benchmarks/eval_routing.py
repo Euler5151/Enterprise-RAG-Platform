@@ -11,12 +11,15 @@ Agent 路由准确性评估: 首引擎命中率 / 任意引擎命中率 / 混淆
     用自定义 Logger 捕获每次工具调用的引擎名, 与标注的期望引擎比对。
 
     标注文件每行:
-        {"id": "r01", "question": "...", "expected_engine": "sql_query"}
+        {"id": "r01", "question": "...", "expected_engine": "sql_query",
+         "expected_answer_contains": ["11766"]}
 
-    两个指标口径:
+    三个指标口径:
       首引擎命中: Agent 第一次调用工具就选中期望引擎（最严格）
       任意命中:   期望引擎在整轮对话中被调用过（允许多轮补充检索）
-    两者都统计, 因为多轮检索本身就是 Agent 的设计特性, 只看首轮会低估它。
+      答案正确率: 带 expected_answer_contains 的题, 最终回答是否包含任一期望值
+                  (匹配时忽略逗号与空白, 避免 86,300 / 86300 这类格式差异)
+    首引擎与任意命中都统计, 因为多轮检索本身就是 Agent 的设计特性, 只看首轮会低估它。
 """
 from __future__ import annotations
 
@@ -39,6 +42,17 @@ def _load_qa(path: str) -> list:
             if line:
                 items.append(json.loads(line))
     return items
+
+
+def _normalize_answer(text: str) -> str:
+    """去掉逗号与空白, 让 86,300 与 86300 能等价匹配"""
+    return "".join(str(text).replace(",", "").replace("，", "").split())
+
+
+def _answer_matches(answer: str, expected_values) -> bool:
+    """回答包含任一期望值即算正确"""
+    text = _normalize_answer(answer)
+    return any(_normalize_answer(value) in text for value in expected_values)
 
 
 class CapturingLogger:
@@ -133,6 +147,8 @@ def main() -> int:
         help="标注问题文件 (jsonl)",
     )
     parser.add_argument("--max-questions", type=int, default=None, help="最多评估前 N 条")
+    parser.add_argument("--show-answers", action="store_true",
+                        help="打印每题回答片段 (答案未命中时始终打印)")
     args = parser.parse_args()
 
     from main import _load_config
@@ -151,6 +167,9 @@ def main() -> int:
     any_hits = 0
     errors = []
     confusion = {}
+    answer_check_total = 0
+    answer_check_hits = 0
+    answer_failures = []
 
     print("=" * 78)
     print("评估配置: 问题数=%d, max_rounds=%s"
@@ -164,7 +183,7 @@ def main() -> int:
             agent.logger = logger
 
             try:
-                agent.query(item["question"])
+                answer = agent.query(item["question"])
                 decisions = logger.decisions
             except RuntimeError as error:
                 errors.append(item["id"])
@@ -179,11 +198,24 @@ def main() -> int:
             confusion.setdefault(expected, {}).setdefault(first, 0)
             confusion[expected][first] += 1
 
-            print("%s %s expected=%s first=%s calls=%s | %s"
+            # 答案正确性只在带标注值的题上统计
+            answer_note = ""
+            expected_values = item.get("expected_answer_contains")
+            if expected_values:
+                answer_check_total += 1
+                answer_hit = _answer_matches(answer, expected_values)
+                answer_check_hits += 1 if answer_hit else 0
+                if not answer_hit:
+                    answer_failures.append(item["id"])
+                answer_note = " answer=%s" % ("OK" if answer_hit else "MISS")
+
+            print("%s %s expected=%s first=%s calls=%s%s | %s"
                   % (item["id"],
                      "OK" if first_hit else ("PART" if any_hit else "MISS"),
                      expected, first, ",".join(decisions) or "-",
-                     item["question"]))
+                     answer_note, item["question"]))
+            if args.show_answers or (expected_values and not answer_hit):
+                print("  [Answer] %s" % " ".join(str(answer).split())[:300])
     finally:
         db_eng.close()
 
@@ -195,6 +227,12 @@ def main() -> int:
     for expected in sorted(confusion):
         detail = ", ".join("%s=%d" % item for item in sorted(confusion[expected].items()))
         print("  %-16s -> %s" % (expected, detail))
+    if answer_check_total:
+        print("答案正确率 (含期望值的题): %.2f%% (%d/%d)"
+              % (answer_check_hits / answer_check_total * 100.0,
+                 answer_check_hits, answer_check_total))
+        if answer_failures:
+            print("答案未命中: %s" % ", ".join(answer_failures))
     if errors:
         print("执行失败: %s" % ", ".join(errors))
     return 0

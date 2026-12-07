@@ -18,12 +18,12 @@
 
 | 优势 | 具体做法与实测 |
 |------|----------------|
-| **多引擎 Agent 路由** | LLM 作为总指挥，按意图在 FAISS 语义 / BM25 关键词 / SQLite 结构化之间路由，function calling 结果回灌形成闭环，最多 5 轮。实测首引擎命中 8/8、任意命中 8/8 |
+| **多引擎 Agent 路由** | LLM 作为总指挥，按意图在 FAISS 语义 / BM25 关键词 / SQLite 结构化之间路由，function calling 结果回灌形成闭环，最多 5 轮。实测首引擎命中 16/16、任意命中 16/16 |
 | **GraphRAG 全局归纳** | 薄封装微软官方 graphrag 3.3.0，不改其内部代码；Global Search 的输出作为「全局归纳上下文」注入作答，解决逐页拼接不会归纳的问题 |
 | **结构化 + 非结构化统一入口** | 同一条链路里既有向量检索与关键词检索，也能对 SQLite 做只读 SQL 查询（自动拦截非 SELECT/WITH），数值类问题不必靠文本猜 |
-| **页码可溯源** | PyMuPDF 字符级页码映射，跨页 chunk 记录 `page_start/page_end`，回答与检索结果都能标注「第 N-M 页」 |
+| **页码可溯源** | 逐页提取文本并记录字符级页码归属，跨页 chunk 记录 `page_start/page_end`，回答与检索结果都能标注「第 N-M 页」 |
 | **自包含可复现** | 内置 LocalRAG-Pro 五个核心模块的稳定快照，`clone → build → query` 即可运行，不依赖其他仓库 |
-| **三套离线评估** | 检索 Hit@1 100%（含组件消融：纯 Hybrid 86.67% → 加 Reranker 100%）、路由 8/8、GraphRAG 与 Native 的概念覆盖对比，脚本与标注均在 `benchmarks/` |
+| **四类离线评估** | 检索 30 题（25 严格 + 5 语义改写）Hit@1 100%，消融显示 Reranker 是唯一增益（纯 Hybrid 严格 92%、语义 86.67% → 100%）；路由 16/16；端到端答案命中 96.67%、知识库外拒答 100%；GraphRAG 与 Native 概念覆盖对比，脚本与标注均在 `benchmarks/` |
 
 **在四个项目中的定位**：唯一做「多引擎编排 + 全局归纳」的企业级完整链路；检索底座来自 LocalRAG-Pro，多模态能力交给 Multimodal-RAG，复杂表格交给 Table-RAG-Competition。
 
@@ -62,7 +62,7 @@ Enterprise-RAG-Platform/
 │           └── vector_db.py # VectorEngine + KeywordEngine
 ├── graphrag/
 │   └── graphrag_demo/       # GraphRAG 输入 / 输出 / prompts (运行后填充)
-├── benchmarks/              # 离线评估: 检索 / Agent 路由 / GraphRAG 对比
+├── benchmarks/              # 离线评估: 检索 / Agent 路由 / 端到端答案 / GraphRAG 对比
 └── data/
     ├── pdfs/
     ├── vectors/
@@ -136,21 +136,34 @@ GraphRAG 专门解决 Native RAG "只看局部、不会全局归纳" 的短板�
 
 ## 评估
 
-评估脚本在 `benchmarks/`，均不依赖人工打分，可复现。当前评测语料是仓库自带的 1 份 9 页 PDF，标注集规模为检索 15 题、路由 8 题、GraphRAG 3 题，所有标注关键词与页码都已和 PDF 原文逐条核对。
+评估脚本在 `benchmarks/`，均不依赖人工打分，可复现。评测语料是仓库自带的 1 份 9 页 PDF（切片后 6 个 chunk），标注规模如下，所有关键词、语义等价组与页码都已和 PDF 原文逐条核对：
+
+| 标注文件 | 条数 | 用途 |
+|----------|------|------|
+| `qa_eval.jsonl` | 30（25 严格 + 5 语义改写） | 检索质量、端到端答案 |
+| `unanswerable_eval.jsonl` | 5 | 知识库外拒答 |
+| `routing_eval.jsonl` | 16（其中 6 条带 SQL 期望值） | Agent 路由与答案正确性 |
+| `graphrag_eval.jsonl` | 3 | GraphRAG 与 Native 概念覆盖对比 |
 
 ### 1. 检索质量
 
 `python benchmarks/eval_retrieval.py`（top_k=5）：
 
-| 配置 | Hit@1 | Hit@3 | Hit@5 | MRR@5 |
-|------|-------|-------|-------|-------|
-| 纯 Hybrid（BM25 + Vector） | 86.67% | 93.33% | 100% | 0.9056 |
-| + MultiQuery | 86.67% | 93.33% | 100% | 0.9056 |
-| + MultiQuery + Reranker | **100%** | **100%** | **100%** | **1.0000** |
+| 配置 | 严格 Hit@1 | 严格 Hit@3 | 严格 Hit@5 | 严格 MRR@5 | 语义 Hit@1 | 语义 Hit@3 | 语义 MRR@5 |
+|------|-----------|-----------|-----------|------------|-----------|-----------|------------|
+| 纯 Hybrid（BM25 + Vector） | 92.00% | 96.00% | 100% | 0.9433 | 86.67% | 93.33% | 0.9094 |
+| + MultiQuery | 92.00% | 96.00% | 100% | 0.9433 | 86.67% | 93.33% | 0.9094 |
+| + MultiQuery + Reranker | **100%** | **100%** | **100%** | **1.0000** | **100%** | **100%** | **1.0000** |
 
-关键词召回 100%，页码命中 100%（15 条带页码标注，允许跨页区间）。
+口径说明：
 
-结论：在这份小语料上，**Reranker 是唯一带来增益的组件**，把 Hit@1 从 86.67% 提到 100%、MRR 从 0.9056 提到 1.0；MultiQuery 无增量，因为它面向大语料的多表述召回，9 页文档的查询改写难以产生新候选。
+- 严格指标只统计 25 条带 `keywords` 的题，Top-k 内出现任一标注关键词即算命中，命中强度另由关键词召回衡量
+- 语义指标覆盖全部 30 题，其中 5 条改写问法由人工 `semantic_keyword_groups` 判定：任一组内关键词全部出现才算命中
+- 关键词召回 100%，页码命中 100%（30 条带页码标注，允许跨页 `page_start..page_end` 区间）
+
+结论：在这份小语料上，**Reranker 是唯一带来增益的组件**，把严格 Hit@1 从 92.00% 提到 100%、MRR 从 0.9433 提到 1.0，语义改写组 Hit@1 从 86.67% 提到 100%；MultiQuery 无增量，因为它面向大语料的多表述召回，6 个 chunk 的查询改写难以产生新候选。
+
+需要注意：6 个 chunk 时 Top-5 几乎覆盖全库，Hit@5 与页码命中已饱和，**Hit@1 与语义改写组才是有区分度的指标**。
 
 ### 2. Agent 路由准确性
 
@@ -158,12 +171,38 @@ GraphRAG 专门解决 Native RAG "只看局部、不会全局归纳" 的短板�
 
 | 指标 | 结果 |
 |------|------|
-| 首引擎命中率 | 100.00%（8/8） |
-| 任意引擎命中率 | 100.00%（8/8） |
+| 首引擎命中率 | 100.00%（16/16） |
+| 任意引擎命中率 | 100.00%（16/16） |
+| SQL 答案正确率 | 66.67%（4/6） |
 
-按期望引擎分组：`sql_query` 3/3、`keyword_search` 3/3、`vector_search` 2/2，无混淆。需要说明：8 题样本偏小，且每题单轮即完成，未触发多轮补检索，因此该结果只能说明基础路由判断正确，不代表复杂多跳场景的表现。
+按期望引擎分组：`sql_query` 7/7、`keyword_search` 5/5、`vector_search` 4/4，无混淆。16 题均为单轮完成，未触发多轮补检索，因此该结果说明基础路由判断正确，不代表复杂多跳场景的表现。
 
-### 3. GraphRAG Global 与 Native RAG 对比
+SQL 答案正确性由 6 条带 `expected_answer_contains` 的题单独校验，2 条失败均暴露同一个短板——**问题用中文业务词，演示库里存的是英文/简称**：
+
+- r09「理财产品的平均价格」：Agent 过滤 `category = '理财产品'`，而库内值为 `理财`，返回空结果
+- r10「待支付状态订单的总金额」：Agent 过滤 `status = '待支付'`，而库内值为 `pending`，得出 0 元
+
+这说明当前 SQL 生成只在 schema 上做字面映射，缺少「先查 `DISTINCT` 取值再过滤」的步骤，属于真实能力边界，不调整评测数据。
+
+### 3. 端到端答案质量
+
+`python benchmarks/eval_answer.py`，跑完整链路（检索 + LLM 生成）：
+
+| 指标 | 结果 | 判定口径 |
+|------|------|----------|
+| 答案命中率 | 96.67%（29/30） | 回答包含全部标注关键词，或命中任一语义等价组 |
+| 页码引用命中率 | 96.67%（29/30） | 回答中的「第 N 页 / 第 N-M 页」与期望页有交集 |
+| 拒答率 | 100.00%（5/5） | 5 条知识库外问题出现拒答用语 |
+| 平均延迟 | 7.95s（最大 15.36s） | 单题检索 + 生成的墙钟时间，共 35 题 |
+
+两条未命中都已定位原因：
+
+- s02「我刚入行不到两年，能当个金客户经理吗」：回答只覆盖「二年以上银行工作」，未提「大专以上学历」，判为答案不完整；检索侧该题语义 rank=1，属于生成侧遗漏
+- q13「个人业绩的三项主要考核指标」：事实在第 3 页，回答引用第 4 页；对应 chunk 跨第 2-4 页，属于页级引用的粒度误差
+
+评估前会先做文本归一化：去掉空白、Markdown 加粗符号与反引号，页码区间分隔符兼容 `-`、`–`、`—`、`~`、`～`、`至`。这一步是必要的——初版严格匹配会把「每发现一次扣 **50分**」误判为未命中。
+
+### 4. GraphRAG Global 与 Native RAG 对比
 
 `python benchmarks/eval_graphrag.py --show-answers`，指标为「标注概念词在回答中的覆盖率」：
 
@@ -178,7 +217,7 @@ GraphRAG 专门解决 Native RAG "只看局部、不会全局归纳" 的短板�
 
 人工阅读三条回答后的判断是：GraphRAG 在**结构化归纳**上更强（分层小标题、制度依据、机制闭环），Native 在**事实溯源**上更强（原文引用 + 页码）。两者的差异是回答形态不同，而非简单的高低之分。要客观比较需要人工相关性打分或 LLM-as-judge，当前脚本不做这件事。
 
-### 4. 复现命令
+### 5. 复现命令
 
 ```bash
 # 检索（含消融）
@@ -186,19 +225,26 @@ python benchmarks/eval_retrieval.py
 python benchmarks/eval_retrieval.py --no-rerank
 python benchmarks/eval_retrieval.py --no-multi-query --no-rerank
 
-# 路由
+# 路由 + SQL 答案正确性
 python benchmarks/eval_routing.py
+
+# 端到端答案 + 拒答率 + 延迟
+python benchmarks/eval_answer.py
+python benchmarks/eval_answer.py --show-answers
 
 # GraphRAG 对比（需要先跑 graphrag-build）
 python benchmarks/eval_graphrag.py --show-answers
 ```
 
-### 5. 评估局限
+### 6. 评估局限
 
-- 语料只有 1 份 9 页 PDF，检索与路由指标已接近饱和，数值不能外推到多文档大语料
-- 检索命中用关键词判定，同义改写会被判为未命中
-- GraphRAG 覆盖率对比是词面指标，不适合衡量抽象归纳质量
-- 阈值类参数（`hybrid_alpha`、`initial_k`、`relative_margin` 等）未做网格搜索，当前取值是工程默认值
+- 语料只有 1 份 9 页 PDF，切片后 6 个 chunk，Hit@5、页码命中已饱和，数值不能外推到多文档大语料
+- 检索严格指标用字符串判定，同义改写可能漏判；5 条改写题用人工等价组兜底，仍不是语义相似度
+- 答案命中同样是字符串判定：回答改写、或把源文档错别字（如「每超一个个百分点」）改对时会判未命中
+- 页码引用按页级比对，跨页 chunk 可能引用区间内的另一页（q13），属于页级引用的固有粒度误差
+- SQL 答案正确率只有 6 条带期望值的题，样本偏小；且依赖演示库的取值命名
+- 延迟包含 DashScope 网络调用与 CPU 精排，仅适合同机横向对比
+- 阈值类参数（`hybrid_alpha`、`initial_k` 等）未做网格搜索，当前取值是工程默认值
 
 ## 自包含架构
 
@@ -223,7 +269,7 @@ Enterprise-RAG-Platform  (独立仓库)
 - 三个项目**独立部署、独立迭代**，互不阻塞
 - 喜欢追最新版的用户可以手动 `git pull` LocalRAG-Pro 后把 `*.py` 复制进来
 
-当前5个公共模块已与 LocalRAG-Pro 对应文件逐文件同步，包括可选 RRF 和页码区间。Native RAG 默认使用 `retriever.fusion: weighted`，可配置为 `rrf`；跨页 chunk 会保存 `page_start/page_end` 并在 context 中显示为“第 N-M 页”。旧索引仍可读取，但需要重新运行 `python main.py build` 才能生成真实页码区间。
+当前5个公共模块来自 LocalRAG-Pro 的稳定快照，包括可选 RRF 和页码区间；其中 `page_tracker.py` 在本仓库额外修正了规范化匹配的坐标错位（跨页 chunk 页码向后偏移），修复保留原有三级匹配策略。Native RAG 默认使用 `retriever.fusion: weighted`，可配置为 `rrf`；跨页 chunk 会保存 `page_start/page_end` 并在 context 中显示为“第 N-M 页”。旧索引仍可读取，但需要重新运行 `python main.py build` 才能生成真实页码区间。
 
 ## 可选: MinerU 长 PDF 解析
 
